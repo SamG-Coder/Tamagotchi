@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f3fe">
+<title>Tamagotchi P1 · Rust hardware emulator</title>
+<meta name="description" content="Run the 1996/97 Tamagotchi P1 hardware emulator in your browser. Try the original diagnostic, inspect the LCD and CPU, or load a local ROM.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 19l3-8h17l-3 9H4z"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3.1 3.1 0 1 1 5 2.4c-1 .8-2 1-2 2.6M12 17h.01"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" stroke="none" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" stroke="none" fill="currentColor"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l14 8-14 8Z"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 5v6h6M3.5 10a9 9 0 1 1 1.4 7"/></symbol>
+    <symbol id="vol" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6M19 5q6 7 0 14"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 2v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 19v3m6-3v3M9 9h6v6H9Z"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4zM7 3v6h9V3M7 21v-8h10v8"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
+    <symbol id="step" viewBox="0 0 24 24"><path d="M4 5v14l11-7zM19 5v14"/></symbol>
+  </defs>
+</svg>
+<header>
+  <div class="identity">
+    <svg class="badge" viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#5934b3" d="M12 1h8v3h5v4h3v6h2v11h-3v3h-4v2H9v-2H5v-3H2V14h2V8h3V4h5z"/>
+      <path fill="#a88bff" d="M12 4h8v3h4v4h2v5h1v8h-4v3H9v-3H5v-9h2v-5h2V7h3z"/>
+      <path fill="#ffeb9f" d="M9 14h14v9H9z"/>
+      <path fill="#43247a" d="M11 16h3v4h-3zm7 0h3v4h-3z"/>
+      <path fill="#fff" d="M10 8h4v3h-4z"/>
+    </svg>
+    <h1>Tamagotchi</h1><span class="model">P1</span>
+  </div>
+  <div class="firmware" role="status"><i></i><span id="romName">Starting</span><span id="paused" hidden>Paused</span></div>
+  <div class="actions">
+    <button id="helpBtn" class="square" title="Help and shortcuts" aria-label="Help and shortcuts"><svg><use href="#help"/></svg></button>
+    <button id="load" class="solid"><svg><use href="#folder"/></svg>Load ROM</button>
+  </div>
+</header>
+<main>
+  <section id="bench" aria-label="Tamagotchi P1">
+    <div id="device"></div>
+    <div id="hints" aria-label="Button functions">
+      <span><kbd>A</kbd><b>Display</b></span>
+      <span><kbd>B</kbd><b>Buzzer</b></span>
+      <span><kbd>C</kbd><b>Icons</b></span>
+    </div>
+    <nav class="dock" aria-label="Emulator controls">
+      <button id="toggle" title="Pause (Space)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
+      <button id="restart" title="Reset device" aria-label="Reset device"><svg><use href="#reset"/></svg></button>
+      <button id="audio" title="Mute (M)" aria-label="Mute"><svg><use href="#vol"/></svg></button>
+      <div class="rate"><span id="rateLabel">1×</span><svg><use href="#more"/></svg>
+        <select aria-label="Emulation speed" id="speed" title="Emulation speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select>
+      </div>
+      <em></em>
+      <div class="states">
+        <button id="stateBtn" title="Save and restore" aria-label="Save and restore" aria-expanded="false"><svg><use href="#save"/></svg><svg class="tiny"><use href="#more"/></svg></button>
+        <div id="stateMenu" hidden>
+          <button id="saveFile">Save state</button>
+          <button id="openFile">Restore state</button>
+          <button id="useTest">Run diagnostic ROM</button>
+        </div>
+      </div>
+      <button id="inspect" title="Inspector (I)" aria-label="Inspector" aria-pressed="false"><svg><use href="#chip"/></svg><span>Inspector</span></button>
+    </nav>
+  </section>
+  <aside id="panel" hidden>
+    <div class="heading"><h2>Inspector</h2><button class="square" id="closePanel" aria-label="Close inspector"><svg><use href="#close"/></svg></button></div>
+    <div class="meta">Epson E0C6S46 · 32,768 Hz</div>
+    <div class="bar"><h3>Processor</h3><code id="mode"></code></div>
+    <div id="registers"></div>
+    <div class="row"><button id="stepButton"><svg><use href="#step"/></svg>Step</button><button id="cycleButton">+1 tick</button></div>
+    <h3>Hardware</h3>
+    <dl id="stats"></dl>
+    <label class="voltage">Battery <input type="range" id="battery" min="2000" max="3400" step="50" value="3000"><output id="volts">3.00 V</output></label>
+    <div class="bar"><h3>Memory</h3><select id="memory" aria-label="Memory region">
+      <option value="3840">I/O</option><option value="3584">LCD</option>
+      <option value="0">RAM 000</option><option value="128">RAM 080</option><option value="256">RAM 100</option>
+      <option value="384">RAM 180</option><option value="512">RAM 200</option>
+    </select></div>
+    <pre id="dump"></pre>
+  </aside>
+</main>
+<dialog id="guide">
+  <div class="heading"><h2>Tamagotchi P1</h2><button class="square" id="closeGuide" aria-label="Close help"><svg><use href="#close"/></svg></button></div>
+  <p>This emulator starts with a hardware diagnostic. The emulated processor runs a custom test program that draws the robot. No commercial firmware is included.</p>
+  <h3>Diagnostic controls</h3>
+  <p><kbd>A</kbd> Cycle through the robot, checkerboard, solid and blank screens.</p>
+  <p><kbd>B</kbd> Play the next of eight buzzer pitches.</p>
+  <p><kbd>C</kbd> Advance the active LCD icon.</p>
+  <h3>Your firmware</h3>
+  <p>Use <strong>Load ROM</strong> or drop a P1 dump here. Supported files contain 9,216 packed bytes or 12,288 padded bytes. Files stay on this device. Save a state before switching ROMs or closing this window.</p>
+  <p>Use A, B and C or the three buttons on the shell. Space pauses, M toggles sound and I opens the inspector. The clock follows elapsed time while this page is open. Pausing freezes it.</p>
+  <p class="resources">
+    <a href="https://github.com/SamG-Coder/Tamagotchi" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <a href="https://github.com/SamG-Coder/Tamagotchi/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>
+    <a href="Tamagotchi.html" download>Download offline app</a>
+  </p>
+  <button class="solid" id="returnTest">Run diagnostic ROM</button>
+</dialog>
+<input type="file" id="romInput" hidden>
+<input type="file" id="stateInput" hidden>
+<div id="message" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

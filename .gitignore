@@ -1,0 +1,27 @@
+/target/
+/tmp/
+/_site/
+/node_modules/
+__pycache__/
+.env*
+/web/p1.js
+/web/p1_bg.wasm
+/Tamagotchi.html
+/Preview.png
+
+# Firmware, local notes, captures and save data stay private.
+*firmware-test*
+firmware/
+roms/
+*.bin
+*.rom
+*.b
+*.hex
+*.tama
+*.sav
+*.eeprom
+*.zip
+*.7z
+*.log
+*.csv
+!/examples/buttons.csv
